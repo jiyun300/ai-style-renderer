@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { Palette, Layers } from "lucide-react";
+import { Palette, Layers, ImagePlus } from "lucide-react";
 import StyleAnalyzer from "./components/analyzer/StyleAnalyzer";
 import StyleGenerator from "./components/generator/StyleGenerator";
+import ImageCreator from "./components/generator/ImageCreator";
 import type { AnalysisResult } from "./types";
 import clsx from "clsx";
 
-type Tab = "analyzer" | "generator";
+type Tab = "analyzer" | "creator" | "generator";
 
 function App() {
   const [tab, setTab] = useState<Tab>("analyzer");
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
+  const [pendingImages, setPendingImages] = useState<string[]>([]);
 
   const handleStyleAnalyzed = (result: AnalysisResult) => {
     setAnalysisResult(result);
@@ -17,6 +19,18 @@ function App() {
 
   const handleGoToUnifier = () => {
     setTab("generator");
+  };
+
+  const handleSendToUnifier = (imageUrl: string) => {
+    setPendingImages((prev) => [...prev, imageUrl]);
+    setTab("generator");
+  };
+
+  const handlePresetSelected = (preset: { stylePrompt: string; breakdown: AnalysisResult["breakdown"] }) => {
+    setAnalysisResult({
+      stylePrompt: preset.stylePrompt,
+      breakdown: preset.breakdown,
+    });
   };
 
   return (
@@ -28,7 +42,7 @@ function App() {
             Style Renderer
           </h1>
           <p className="text-xs text-surface-400 mt-0.5">
-            Extract & unify rendering styles with AI
+            Create, extract & unify rendering styles with AI
           </p>
         </div>
       </header>
@@ -46,7 +60,19 @@ function App() {
             )}
           >
             <Palette size={16} />
-            Style Analyzer
+            Analyzer
+          </button>
+          <button
+            onClick={() => setTab("creator")}
+            className={clsx(
+              "flex-1 inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-all",
+              tab === "creator"
+                ? "bg-white text-surface-800 shadow-sm"
+                : "text-surface-500 hover:text-surface-700"
+            )}
+          >
+            <ImagePlus size={16} />
+            Creator
           </button>
           <button
             onClick={() => setTab("generator")}
@@ -58,7 +84,7 @@ function App() {
             )}
           >
             <Layers size={16} />
-            Style Unifier
+            Unifier
           </button>
         </div>
       </div>
@@ -68,8 +94,16 @@ function App() {
         <div className={tab === "analyzer" ? "" : "hidden"}>
           <StyleAnalyzer onStyleAnalyzed={handleStyleAnalyzed} onGoToUnifier={handleGoToUnifier} />
         </div>
+        <div className={tab === "creator" ? "" : "hidden"}>
+          <ImageCreator onSendToUnifier={handleSendToUnifier} />
+        </div>
         <div className={tab === "generator" ? "" : "hidden"}>
-          <StyleGenerator analysisResult={analysisResult} />
+          <StyleGenerator
+            analysisResult={analysisResult}
+            pendingImages={pendingImages}
+            onClearPendingImages={() => setPendingImages([])}
+            onPresetSelected={handlePresetSelected}
+          />
         </div>
       </main>
 
@@ -77,7 +111,7 @@ function App() {
       <footer className="border-t border-surface-200 bg-white">
         <div className="mx-auto max-w-2xl px-4 py-4 text-center">
           <p className="text-xs text-surface-400">
-            Powered by Gemini Vision & Stable Diffusion
+            Powered by Gemini Vision & Image Generation
           </p>
         </div>
       </footer>

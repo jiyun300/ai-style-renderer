@@ -1,17 +1,21 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Wand2, Download } from "lucide-react";
 import ImageDropzone from "../shared/ImageDropzone";
 import ToggleSwitch from "../shared/ToggleSwitch";
 import CopyButton from "../shared/CopyButton";
 import LoadingSpinner from "../shared/LoadingSpinner";
+import StylePresets from "../shared/StylePresets";
 import { generateStyledImage } from "../../services/api";
-import type { AnalysisResult, GenerationResult } from "../../types";
+import type { AnalysisResult, GenerationResult, StylePreset } from "../../types";
 
 interface Props {
   analysisResult: AnalysisResult | null;
+  pendingImages: string[];
+  onClearPendingImages: () => void;
+  onPresetSelected: (preset: StylePreset) => void;
 }
 
-export default function StyleGenerator({ analysisResult }: Props) {
+export default function StyleGenerator({ analysisResult, pendingImages, onClearPendingImages, onPresetSelected }: Props) {
   const [originalImages, setOriginalImages] = useState<File[]>([]);
   const [fixMode, setFixMode] = useState(true);
   const [strength, setStrength] = useState(0.65);
@@ -19,6 +23,37 @@ export default function StyleGenerator({ analysisResult }: Props) {
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [error, setError] = useState<string | null>(null);
+  const processedPendingRef = useRef<string[]>([]);
+
+  // Convert pending images (data URLs from Creator) to Files
+  useEffect(() => {
+    if (pendingImages.length === 0) return;
+
+    const newImages = pendingImages.filter(
+      (url) => !processedPendingRef.current.includes(url)
+    );
+    if (newImages.length === 0) return;
+
+    processedPendingRef.current = [...processedPendingRef.current, ...newImages];
+
+    (async () => {
+      const files: File[] = [];
+      for (const dataUrl of newImages) {
+        try {
+          const res = await fetch(dataUrl);
+          const blob = await res.blob();
+          const file = new File([blob], `created-${Date.now()}.png`, { type: blob.type });
+          files.push(file);
+        } catch {
+          // skip failed conversions
+        }
+      }
+      if (files.length > 0) {
+        setOriginalImages((prev) => [...prev, ...files]);
+      }
+      onClearPendingImages();
+    })();
+  }, [pendingImages, onClearPendingImages]);
 
   const handleGenerate = async () => {
     if (originalImages.length === 0 || !analysisResult) return;
@@ -73,15 +108,23 @@ export default function StyleGenerator({ analysisResult }: Props) {
         </p>
       </div>
 
+      {/* Style Presets */}
+      <div className="rounded-2xl border border-surface-200 bg-white p-4">
+        <StylePresets
+          analysisResult={analysisResult}
+          onSelectPreset={onPresetSelected}
+        />
+      </div>
+
       {analysisResult ? (
         <div className="rounded-2xl border border-primary-200 bg-primary-50 p-4 space-y-2">
-          <p className="text-xs font-medium text-primary-600">Style Prompt from Analyzer</p>
+          <p className="text-xs font-medium text-primary-600">Active Style Prompt</p>
           <p className="text-sm text-primary-800 leading-relaxed">{analysisResult.stylePrompt}</p>
         </div>
       ) : (
         <div className="rounded-2xl border border-surface-200 bg-surface-50 p-4 text-center">
           <p className="text-sm text-surface-500">
-            Go to Style Analyzer first to extract a style prompt
+            Analyze a style first, or select a saved preset above
           </p>
         </div>
       )}
